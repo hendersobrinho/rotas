@@ -446,8 +446,10 @@ aparece com 🎁 na lista de clientes, com o selo *Lembrancinha 2026 · situaç�
 na ficha e *Lembrancinhas* no endereço escolhido.
 
 A barra de andamento mostra quantos já foram entregues; *Exportar planilha*
-gera um .xlsx (ou .csv) com a lista filtrada, para imprimir ou mandar para quem
-vai entregar.
+gera um .xlsx (ou .csv) com a lista filtrada, para mandar para quem vai
+entregar. *Imprimir relatório* gera um PDF (A4 deitado) da mesma lista filtrada:
+empresa, a quem entregar, telefone, presente, endereço, a situação no ano e uma
+coluna "Recebido por" em branco, para anotar na entrega.
 
 ### Painel
 

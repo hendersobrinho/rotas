@@ -125,4 +125,36 @@ for nome, conteudo, formato, atrasados in (
     assert b"/Image" in bruto, f"{nome}: logotipo embutido"
     print(f"ok pdf {nome:<16} {len(bruto)/1024:6.1f} KB")
 
+
+# ---- relatório das lembrancinhas ------------------------------------------
+from datetime import date  # noqa: E402
+
+from app.db import session_scope  # noqa: E402
+from app.models import SituacaoLembrancinha  # noqa: E402
+from app.repository import lembrancinhas as repo_lembrancinhas  # noqa: E402
+from app.schemas import DadosDestinatario  # noqa: E402
+from app.ui.relatorio_lembrancinhas import (  # noqa: E402
+    gerar_pdf as gerar_pdf_lembrancinhas,
+    montar_html as html_lembrancinhas,
+)
+
+ano = date.today().year
+with session_scope() as sessao:
+    for indice in range(45):  # passa de uma página
+        destinatario = repo_lembrancinhas.criar(sessao, DadosDestinatario(
+            nome=f"Empresa {indice:02d} & Filhos LTDA", contato="Recepção",
+            telefone="(31) 3333-0000", logradouro="Rua A", numero=str(indice),
+            bairro="Centro", cidade="Belo Horizonte", presente="Cesta"))
+        if indice % 3 == 0:
+            repo_lembrancinhas.definir_situacao(
+                sessao, destinatario.id, ano, SituacaoLembrancinha.ENTREGUE)
+    lista = repo_lembrancinhas.listar(sessao)
+
+html = html_lembrancinhas(lista, ano, "Todos da lista")
+assert "EMPRESA 00 &amp; FILHOS LTDA" in html, "nome escapado"
+assert "Entregue" in html and "A entregar" in html
+destino = gerar_pdf_lembrancinhas(SAIDA / "lembrancinhas.pdf", lista, ano)
+bruto = destino.read_bytes()
+assert b"/Image" in bruto, "logotipo embutido"
+print(f"ok pdf lembrancinhas    {len(bruto)/1024:6.1f} KB")
 print("TESTE PDF OK")

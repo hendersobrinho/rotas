@@ -684,7 +684,7 @@ def _fonte(familia: str, corpo: float, peso: QFont.Weight) -> QFont:
 
 def _desenhar_cabecalho(
     pintor: QPainter, largura: float, altura: float, titulo: str,
-    resumo: str, estreito: bool,
+    resumo: str, estreito: bool, nome_do_relatorio: str = TITULO_PDF,
 ) -> None:
     """Topo de cada página: logotipo, título, o período e a faixa da marca."""
     faixa = _mm(1.1)
@@ -730,7 +730,7 @@ def _desenhar_cabecalho(
     pintor.drawText(
         QRectF(x, meio - _mm(4.6 if not estreito else 3.8), direita - x, _mm(5)),
         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-        TITULO_PDF,
+        nome_do_relatorio,
     )
     pintor.setFont(_fonte(FONTE_UI, 6.6 if estreito else 8.5, QFont.Weight.Medium))
     pintor.setPen(QColor(CORES["tinta_media"]))

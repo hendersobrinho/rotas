@@ -348,6 +348,12 @@ class LembrancinhasTab(QWidget):
         trazer.clicked.connect(self._trazer_cliente)
         exportar = QPushButton("Exportar planilha")
         exportar.clicked.connect(self._exportar)
+        imprimir = QPushButton("Imprimir relatório")
+        imprimir.setToolTip(
+            "Gera um PDF da lista que está na tela (com a busca e o filtro), "
+            "pronto para imprimir"
+        )
+        imprimir.clicked.connect(self._imprimir)
         novo = QPushButton("Novo destinatário")
         marcar(novo, variante="primario")
         novo.clicked.connect(lambda: self._novo())
@@ -359,6 +365,7 @@ class LembrancinhasTab(QWidget):
         barra.addSpacing(8)
         barra.addWidget(trazer)
         barra.addWidget(exportar)
+        barra.addWidget(imprimir)
         barra.addWidget(novo)
 
         self.tabela = QTableWidget()
@@ -659,6 +666,40 @@ class LembrancinhasTab(QWidget):
             mostrar_erro(self, erro, "Não deu para exportar")
             return
         QMessageBox.information(self, "Exportar", f"Planilha salva em\n{caminho}")
+
+    def _descricao_da_lista(self) -> str:
+        """O que entrou no relatório, para o título: o filtro e a busca."""
+        filtro = self.filtro.valor()
+        descricao = "Todos da lista" if filtro is Filtro.TODOS else filtro.value
+        termo = self.busca.text().strip()
+        if termo:
+            descricao += f" · busca “{termo}”"
+        return descricao
+
+    def _imprimir(self) -> None:
+        from app.ui.relatorio_lembrancinhas import gerar_pdf
+        from app.ui.relatorio_pdf import _abrir_no_sistema
+
+        visiveis = self._visiveis()
+        if not visiveis:
+            QMessageBox.information(
+                self, "Imprimir relatório", "Não há ninguém na lista para imprimir."
+            )
+            return
+        sugestao = str(Path.home() / f"lembrancinhas-{self.ano}.pdf")
+        caminho, _filtro = QFileDialog.getSaveFileName(
+            self, "Salvar relatório das lembrancinhas", sugestao, "PDF (*.pdf)"
+        )
+        if not caminho:
+            return
+        if not caminho.lower().endswith(".pdf"):
+            caminho += ".pdf"
+        try:
+            destino = gerar_pdf(caminho, visiveis, self.ano, self._descricao_da_lista())
+        except Exception as erro:
+            mostrar_erro(self, erro, "Não deu para gerar o relatório")
+            return
+        _abrir_no_sistema(destino)
 
     def _apos_mudanca(self) -> None:
         self.recarregar()
