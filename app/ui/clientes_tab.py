@@ -64,6 +64,7 @@ from app.ui.widgets import (
     dado_da_linha,
     preencher_linha,
     rotulo,
+    tipos_de_endereco,
 )
 
 COLUNAS_CLIENTES = ("Cliente", "Tipo", "Telefone", "Onde", "Vínculos")
@@ -938,12 +939,17 @@ class ClientesTab(QWidget):
 
     def _preencher_enderecos(self, cliente: Cliente | None) -> None:
         _limpar(self.lista_enderecos)
+        # Relida na primeira vez que um endereço precisar, e uma vez só por ficha.
+        self._tipos_endereco = None
         for endereco in (list(cliente.enderecos) if cliente is not None else []):
             self._acrescentar_formulario(endereco)
         self._atualizar_resumo_enderecos()
 
     def _acrescentar_formulario(self, endereco=None) -> EnderecoForm:
-        formulario = EnderecoForm(endereco)
+        if getattr(self, "_tipos_endereco", None) is None:
+            self._tipos_endereco = tipos_de_endereco()
+        formulario = EnderecoForm(endereco, tipos=list(self._tipos_endereco))
+        formulario.tipo_criado.connect(self._tipo_endereco_criado)
         formulario.remocao_pedida.connect(self._remover_endereco)
         formulario.lembrancinha.toggled.connect(
             lambda marcado, f=formulario: self._um_so_da_lembrancinha(f, marcado)
@@ -958,6 +964,14 @@ class ClientesTab(QWidget):
         formulario = self._acrescentar_formulario()
         formulario.rotulo_endereco.setFocus()
         self._atualizar_resumo_enderecos()
+
+    def _tipo_endereco_criado(self, tipo: str) -> None:
+        """O tipo novo vale já para os outros endereços abertos na ficha."""
+        tipos = getattr(self, "_tipos_endereco", None)
+        if tipos is not None and tipo not in tipos:
+            tipos.append(tipo)
+        for formulario in self._formularios_endereco():
+            formulario.campo_tipo.acrescentar(tipo)
 
     def _um_so_da_lembrancinha(self, escolhido: EnderecoForm, marcado: bool) -> None:
         """Só um endereço é o das lembrancinhas: marcar um desmarca os outros."""
@@ -1368,7 +1382,7 @@ class ClientesTab(QWidget):
         )
         titulo = QLabel(f"{endereco.icone_tipo}  {endereco.etiqueta}")
         titulo.setStyleSheet(f"color: {CORES['tinta']}; font-weight: 800;")
-        tipo = pilula(endereco.tipo.value.upper(), CORES["tinta_media"], CORES["cinza_claro"])
+        tipo = pilula(endereco.tipo.upper(), CORES["tinta_media"], CORES["cinza_claro"])
         topo = QHBoxLayout()
         topo.setSpacing(8)
         topo.addWidget(titulo)

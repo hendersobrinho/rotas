@@ -294,4 +294,36 @@ assert dialogo.campo_contato.currentData() is not None, "o primeiro vem escolhid
 dialogo.campo_contato.setCurrentIndex(2)
 assert dialogo._dados().contato_id == dialogo.campo_contato.itemData(2)
 print("ok diálogo do serviço: aos cuidados de um dos contatos")
+
+# tipos de endereço: Virtual pronto, e um novo cadastrado pela lista
+from app.repository import tipos_endereco as repo_tipos  # noqa: E402
+from app.ui.widgets import NOVO_TIPO_ENDERECO, EnderecoForm  # noqa: E402
+
+with session_scope() as sessao:
+    tipos = repo_tipos.listar(sessao)
+    assert tipos[:3] == ["Residencial", "Comercial", "Virtual"], tipos
+    assert repo_tipos.criar(sessao, "  caixa   postal ") == "Caixa postal"
+    assert repo_tipos.criar(sessao, "CAIXA POSTAL") == "Caixa postal", "não duplica"
+    assert repo_tipos.criar(sessao, "virtual") == "Virtual"
+    assert repo_tipos.listar(sessao) == [
+        "Residencial", "Comercial", "Virtual", "Caixa postal"]
+    sede = repo_clientes.criar_cliente(sessao, DadosCliente(
+        tipo=TipoCliente.PJ, nome="Sede Virtual LTDA",
+        enderecos=[DadosEndereco("Virtual", rotulo="Sede fiscal", logradouro="Av. Y"),
+                   DadosEndereco("Caixa postal", logradouro="CP 123")]))
+    sede = repo_clientes.obter_cliente(sessao, sede.id)
+    assert sorted(e.tipo for e in sede.enderecos) == ["Caixa postal", "Virtual"]
+    virtual = next(e for e in sede.enderecos if e.tipo == "Virtual")
+    assert virtual.etiqueta_na_tela == "🌐 SEDE FISCAL (Virtual)", virtual.etiqueta_na_tela
+print("ok tipos de endereço: Virtual pronto e tipo novo sem duplicar")
+
+formulario = EnderecoForm(virtual)
+combo = formulario.campo_tipo
+textos = [combo.itemText(i) for i in range(combo.count())]
+assert textos[:4] == ["Residencial", "Comercial", "Virtual", "Caixa postal"], textos
+assert combo.itemData(combo.count() - 1) is NOVO_TIPO_ENDERECO, "o + fica por último"
+assert formulario.dados().tipo == "Virtual"
+combo.acrescentar("Depósito")
+assert combo.findData("Depósito") < combo.count() - 2, "entra antes do separador"
+print("ok lista do endereço: tipos, e o + Novo tipo embaixo")
 print("TESTE ENDERECOS OK")

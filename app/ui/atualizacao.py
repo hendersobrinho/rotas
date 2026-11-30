@@ -1,11 +1,11 @@
 """Telas da atualização automática (a lógica está em app/atualizacao.py).
 
-Ao abrir o sistema, uma consulta rápida ao GitHub roda em segundo plano — sem
-travar nada e sem barulho se não houver internet. Havendo versão nova, o botão
-"Atualização disponível" aparece na barra lateral; o clique abre a janela com
-as notas da release e, com o "Atualizar agora", o instalador é baixado (com
-barra de progresso), conferido e executado. O programa fecha para ele trocar
-os arquivos e abrir de novo.
+Ao abrir o sistema, e depois de tempos em tempos enquanto ele fica aberto, uma
+consulta rápida ao GitHub roda em segundo plano — sem travar nada e sem barulho
+se não houver internet. Havendo versão nova, o botão "Atualizar para X"
+aparece na barra lateral; o clique abre a janela com as notas da release e já
+começa a baixar (com barra de progresso). Conferido, o instalador roda, o
+programa fecha para ele trocar os arquivos e abre de novo sozinho.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ class DialogoAtualizacao(QDialog):
 
     def __init__(
         self, nova: Atualizacao, parent: QWidget | None = None,
-        versao_instalada: str = __version__,
+        versao_instalada: str = __version__, iniciar: bool = False,
     ) -> None:
         super().__init__(parent)
         self.nova = nova
@@ -81,7 +81,8 @@ class DialogoAtualizacao(QDialog):
         self.notas.setVisible(bool(nova.notas))
 
         aviso = rotulo(
-            "Ao atualizar, o programa fecha e abre sozinho em seguida. "
+            "Ao atualizar, o programa fecha e abre sozinho em seguida, já na "
+            "versão nova. "
             "Seus dados ficam no banco e não são alterados.",
             "fraco",
         )
@@ -124,6 +125,10 @@ class DialogoAtualizacao(QDialog):
         self._timer = QTimer(self)
         self._timer.setInterval(100)
         self._timer.timeout.connect(self._acompanhar)
+
+        # Vindo do botão da barra lateral, a pessoa já disse que quer: baixa logo.
+        if iniciar:
+            QTimer.singleShot(0, self._atualizar)
 
     def _depois(self) -> None:
         if self._baixando is not None:
@@ -226,6 +231,19 @@ class VerificadorDeAtualizacao(QObject):
         self._timer.setInterval(150)
         self._timer.timeout.connect(self._acompanhar)
 
+    # Enquanto o programa fica aberto, olha de novo de tempos em tempos: quem
+    # deixa o Rotas aberto o dia inteiro também fica sabendo da versão nova.
+    INTERVALO_MS = 30 * 60 * 1000
+
+    def verificar_sempre(self) -> None:
+        """A primeira consulta agora e as próximas a cada INTERVALO_MS."""
+        if not hasattr(self, "_periodico"):
+            self._periodico = QTimer(self)
+            self._periodico.setInterval(self.INTERVALO_MS)
+            self._periodico.timeout.connect(self.verificar)
+        self._periodico.start()
+        self.verificar()
+
     def verificar(self, manual: bool = False) -> None:
         if self._consulta is not None:
             self._manual = self._manual or manual
@@ -237,7 +255,7 @@ class VerificadorDeAtualizacao(QObject):
     def abrir(self) -> None:
         """O clique no botão da barra lateral."""
         if self.disponivel is not None:
-            DialogoAtualizacao(self.disponivel, self._janela).exec()
+            DialogoAtualizacao(self.disponivel, self._janela, iniciar=True).exec()
         else:
             self.verificar(manual=True)
 

@@ -212,7 +212,8 @@ Regras do cadastro:
   de cada cliente vira o primeiro contato, sem nome, na primeira abertura.
 - Cada cliente tem **quantos endereços precisar**. *Adicionar endereço*
   acrescenta um bloco; o *Remover* de cada um tira. Cada endereço tem um tipo
-  (residencial ou comercial) e um **nome** — *Matriz*, *Filial Barreiro*,
+  (residencial, comercial, virtual ou um que a casa criar no
+  *+ Novo tipo de endereço…*, no fim da lista do tipo) e um **nome** — *Matriz*, *Filial Barreiro*,
   *Depósito* —, que é como ele aparece na hora de marcar um serviço e nos
   relatórios — sempre com o tipo à vista: *🏢 MATRIZ (Comercial)*,
   *🏠 CASA (Residencial)*. Dois endereços do mesmo tipo com o mesmo nome não
@@ -685,9 +686,9 @@ nome por extenso fica na dica que aparece ao passar o mouse.
 ### Atualização automática
 
 O programa instalado consulta o GitHub (`hendersobrinho/rotas`) alguns
-segundos depois de abrir. Havendo versão nova, aparece na barra lateral o botão
-âmbar **Atualizar para X.Y.Z**: o clique mostra as notas da versão e, com
-*Atualizar agora*, baixa o instalador, confere o arquivo (tamanho e sha256 que
+segundos depois de abrir e, enquanto fica aberto, de novo a cada meia hora.
+Havendo versão nova, aparece na barra lateral o botão âmbar **Atualizar para
+X.Y.Z**: o clique mostra as notas da versão e já baixa o instalador, confere o arquivo (tamanho e sha256 que
 o GitHub publica) e o executa em modo silencioso — o programa fecha, os
 arquivos são trocados e ele abre de novo sozinho. O banco não é tocado. O link
 *buscar atualização*, embaixo na barra lateral, faz a consulta na hora.

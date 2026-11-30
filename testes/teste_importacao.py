@@ -104,15 +104,15 @@ nova_era = por_nome["CONTABILIDADE NOVA ERA LTDA"].dados
 assert nova_era.tipo is TipoCliente.PJ
 assert nova_era.apelido == "NOVA ERA" and nova_era.telefone == "(31) 3010-2020"
 assert len(nova_era.enderecos) == 2, len(nova_era.enderecos)
-assert nova_era.enderecos[0].tipo is TipoEndereco.COMERCIAL
+assert nova_era.enderecos[0].tipo == TipoEndereco.COMERCIAL
 assert nova_era.enderecos[0].complemento == "SALA 704"
-assert nova_era.enderecos[1].tipo is TipoEndereco.RESIDENCIAL
+assert nova_era.enderecos[1].tipo == TipoEndereco.RESIDENCIAL
 assert nova_era.enderecos[1].rotulo == "CASA DO DR. PAULO"
 assert por_nome["MARINA ALVES ROCHA"].dados.tipo is TipoCliente.PF
 assert por_nome["MARINA ALVES ROCHA"].quantos_enderecos == 0
 assert por_nome["MERCADO DOIS IRMÃOS ME"].quantos_enderecos == 3
 vale = por_nome["TRANSPORTADORA VALE VERDE"].dados
-assert vale.enderecos[0].tipo is TipoEndereco.COMERCIAL, "bloco sem tipo vira comercial"
+assert vale.enderecos[0].tipo == TipoEndereco.COMERCIAL, "bloco sem tipo vira comercial"
 assert vale.enderecos[0].cep == "32600010", vale.enderecos[0].cep
 print("ok leu 4 clientes, com 0, 1, 2 e 3 endereços")
 
@@ -259,6 +259,11 @@ from app.db import init_db  # noqa: E402
 with session_scope() as sessao:
     # Um banco da versão 1.0.0: dados em minúsculas e o acerto ainda não feito.
     sessao.execute(text("delete from migracoes_aplicadas"))
+    # Até a 1.5.0 o tipo do endereço era um enum do banco, com o nome do membro.
+    sessao.execute(text("create type tipo_endereco as enum ('RESIDENCIAL', 'COMERCIAL')"))
+    sessao.execute(text(
+        "alter table enderecos alter column tipo type tipo_endereco"
+        " using upper(tipo)::tipo_endereco"))
     antigo_id = sessao.execute(text(
         "insert into clientes (tipo, nome, apelido, observacao)"
         " values ('PJ', 'Café São José ltda', 'café do zé', 'só à tarde')"
@@ -275,7 +280,15 @@ with session_scope() as sessao:
     endereco = antigo.enderecos[0]
     assert (endereco.rotulo, endereco.logradouro, endereco.bairro, endereco.cidade) == (
         "MATRIZ", "RUA DA CONCEIÇÃO", "SÃO BENTO", "BELO HORIZONTE"), endereco.logradouro
+    assert endereco.tipo == "Comercial", endereco.tipo
+    tipos_gravados = set(sessao.execute(text("select tipo from enderecos")).scalars())
+    assert tipos_gravados <= {"Comercial", "Residencial"}, tipos_gravados
+    coluna = sessao.execute(text(
+        "select data_type from information_schema.columns"
+        " where table_name = 'enderecos' and column_name = 'tipo'")).scalar()
+    assert coluna == "character varying", coluna
 print("ok ao abrir, o que já estava gravado passa para maiúsculas, com acento")
+print("ok o tipo do endereço sai do enum antigo e vira texto (Comercial)")
 
 # Feito uma vez, não roda de novo: o que entrar por fora do sistema fica como está.
 with session_scope() as sessao:

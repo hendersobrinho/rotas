@@ -191,10 +191,40 @@ def _contatos_do_cliente(sessao: Session) -> None:
     ))
 
 
+def _tipo_de_endereco_em_texto(sessao: Session) -> None:
+    """O tipo do endereço deixa de ser um enum do banco e vira texto, para a
+    casa poder cadastrar tipos novos (Virtual e os que vierem).
+
+    Nos bancos antigos a coluna é o enum `tipo_endereco`, que grava o nome do
+    membro (COMERCIAL); passa a guardar o rótulo (Comercial). Nos criados já
+    nesta versão a coluna nasce texto e só o acerto dos valores roda.
+    """
+    from sqlalchemy import text
+
+    tipo_da_coluna = sessao.execute(text(
+        "SELECT data_type FROM information_schema.columns"
+        " WHERE table_schema = current_schema()"
+        " AND table_name = 'enderecos' AND column_name = 'tipo'"
+    )).scalar()
+    if tipo_da_coluna == "USER-DEFINED":
+        sessao.execute(text(
+            "ALTER TABLE enderecos ALTER COLUMN tipo TYPE VARCHAR(40)"
+            " USING tipo::text"
+        ))
+        sessao.execute(text("DROP TYPE IF EXISTS tipo_endereco"))
+    sessao.execute(text(
+        "UPDATE enderecos SET tipo = CASE tipo"
+        " WHEN 'COMERCIAL' THEN 'Comercial'"
+        " WHEN 'RESIDENCIAL' THEN 'Residencial' END"
+        " WHERE tipo IN ('COMERCIAL', 'RESIDENCIAL')"
+    ))
+
+
 # Em ordem; o nome é a chave gravada no banco e não pode mudar depois de
 # publicado. Um acerto novo entra no fim, com nome novo.
 MIGRACOES = (
     ("2026-10-clientes-em-maiusculas", _clientes_em_maiusculas),
     ("2026-11-endereco-da-lembrancinha", _endereco_da_lembrancinha),
     ("2026-11-contatos-do-cliente", _contatos_do_cliente),
+    ("2026-11-tipo-de-endereco-em-texto", _tipo_de_endereco_em_texto),
 )

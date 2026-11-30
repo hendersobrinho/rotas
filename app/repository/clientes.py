@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import AcaoLog, Cliente, ContatoCliente, Endereco, EntidadeLog, TipoEndereco
+from app.models import AcaoLog, Cliente, ContatoCliente, Endereco, EntidadeLog
 from app.repository import logs as repo_logs
 from app.schemas import DadosCliente, DadosContato, DadosEndereco
 
@@ -119,14 +119,16 @@ def validar(dados: DadosCliente) -> None:
 
     # Vários endereços do mesmo tipo são permitidos, mas com rótulos
     # diferentes — senão ninguém distingue um do outro na hora de marcar.
-    rotulos: dict[TipoEndereco, set[str]] = {}
+    rotulos: dict[str, set[str]] = {}
     for endereco in dados.enderecos:
         if endereco.esta_vazio():
             continue
+        if not (endereco.tipo or "").strip():
+            raise ValueError("Escolha o tipo de cada endereço.")
         limpo = (endereco.rotulo or "").strip().casefold()
         usados = rotulos.setdefault(endereco.tipo, set())
         if limpo in usados:
-            nome = (endereco.rotulo or "").strip() or endereco.tipo.value
+            nome = (endereco.rotulo or "").strip() or endereco.tipo
             raise ValueError(
                 f"Há dois endereços chamados “{nome}”. "
                 "Dê um nome diferente para cada um."
@@ -221,7 +223,7 @@ def _aplicar_enderecos(cliente: Cliente, enderecos: list[DadosEndereco]) -> None
 
 
 def endereco_do_cliente(
-    sessao: Session, cliente_id: int, tipo: TipoEndereco
+    sessao: Session, cliente_id: int, tipo: str
 ) -> Endereco | None:
     consulta = select(Endereco).where(
         Endereco.cliente_id == cliente_id, Endereco.tipo == tipo

@@ -30,9 +30,18 @@ class TipoCliente(enum.Enum):
     PJ = "Pessoa Jurídica"
 
 
-class TipoEndereco(enum.Enum):
+class TipoEndereco:
+    """Os tipos de endereço que já vêm prontos.
+
+    O tipo é texto no banco ("Residencial", "Comercial", "Virtual"...): além
+    destes, a pessoa cadastra os seus na própria lista do endereço (ver
+    TipoEnderecoExtra). Por isso não é um enum.
+    """
+
     RESIDENCIAL = "Residencial"
     COMERCIAL = "Comercial"
+    VIRTUAL = "Virtual"
+    PADRAO = (RESIDENCIAL, COMERCIAL, VIRTUAL)
 
 
 class Periodo(enum.Enum):
@@ -297,10 +306,10 @@ class Cliente(Base):
             return [contato.descricao for contato in self.contatos]
         return [self.telefone] if self.telefone else []
 
-    def endereco_por_tipo(self, tipo: TipoEndereco) -> "Endereco | None":
+    def endereco_por_tipo(self, tipo: str) -> "Endereco | None":
         """O primeiro endereço de um tipo — um cliente pode ter vários."""
         for endereco in self.enderecos:
-            if endereco.tipo is tipo:
+            if endereco.tipo == tipo:
                 return endereco
         return None
 
@@ -371,6 +380,25 @@ class ContatoCliente(Base):
         return f"<ContatoCliente id={self.id} cliente={self.cliente_id}>"
 
 
+class TipoEnderecoExtra(Base):
+    """Um tipo de endereço criado pela casa, além dos que vêm prontos.
+
+    Cadastrado no "+ Novo tipo de endereço…" da lista do endereço; fica
+    disponível para todos os clientes.
+    """
+
+    __tablename__ = "tipos_endereco"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    criado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<TipoEnderecoExtra {self.nome!r}>"
+
+
 class Endereco(Base):
     """Um endereço do cliente. Pode ter quantos precisar, de cada tipo."""
 
@@ -380,9 +408,8 @@ class Endereco(Base):
     cliente_id: Mapped[int] = mapped_column(
         ForeignKey("clientes.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    tipo: Mapped[TipoEndereco] = mapped_column(
-        SAEnum(TipoEndereco, name="tipo_endereco"), nullable=False
-    )
+    # "Residencial", "Comercial", "Virtual" ou um tipo cadastrado pela casa.
+    tipo: Mapped[str] = mapped_column(String(40), nullable=False)
     # Como a casa chama este endereço: "Matriz", "Loja do centro", "Depósito".
     rotulo: Mapped[str | None] = mapped_column(String(60))
     logradouro: Mapped[str | None] = mapped_column(String(200))
@@ -404,17 +431,21 @@ class Endereco(Base):
     @property
     def etiqueta(self) -> str:
         """Como o endereço aparece nas listas: o rótulo, ou o tipo."""
-        return (self.rotulo or "").strip() or self.tipo.value
+        return (self.rotulo or "").strip() or self.tipo
 
     @property
     def etiqueta_com_tipo(self) -> str:
         """O nome com o tipo à vista: "MATRIZ (Comercial)", "CASA (Residencial)"."""
         rotulo = (self.rotulo or "").strip()
-        return f"{rotulo} ({self.tipo.value})" if rotulo else self.tipo.value
+        return f"{rotulo} ({self.tipo})" if rotulo else self.tipo
 
     @property
     def icone_tipo(self) -> str:
-        return "🏢" if self.tipo is TipoEndereco.COMERCIAL else "🏠"
+        return {
+            TipoEndereco.COMERCIAL: "🏢",
+            TipoEndereco.RESIDENCIAL: "🏠",
+            TipoEndereco.VIRTUAL: "🌐",
+        }.get(self.tipo, "📍")
 
     @property
     def etiqueta_na_tela(self) -> str:
@@ -449,7 +480,7 @@ class Endereco(Base):
         return not any(campo and campo.strip() for campo in campos)
 
     def __repr__(self) -> str:  # pragma: no cover
-        return f"<Endereco id={self.id} tipo={self.tipo.name}>"
+        return f"<Endereco id={self.id} tipo={self.tipo!r}>"
 
 
 class Evento(Base):

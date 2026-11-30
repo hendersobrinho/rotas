@@ -179,9 +179,10 @@ class MainWindow(QMainWindow):
         self._relogio.start()
 
         # Atualização: depois de a tela estar de pé, uma consulta discreta ao
-        # GitHub (só no programa instalado; ver app/atualizacao.py).
+        # GitHub, repetida de meia em meia hora (só no programa instalado; ver
+        # app/atualizacao.py). Achando, o botão aparece na barra lateral.
         if atualizacao.verificacao_automatica_ligada():
-            QTimer.singleShot(4000, self.atualizador.verificar)
+            QTimer.singleShot(4000, self.atualizador.verificar_sempre)
 
     # ------------------------------------------------------- barra lateral
     def _barra_lateral(self) -> QFrame:
@@ -361,7 +362,10 @@ class MainWindow(QMainWindow):
 
     def _mostrar_atualizacao(self, nova) -> None:
         self.btn_atualizacao.setText(f"Atualizar para {nova.versao}")
-        self.btn_atualizacao.setToolTip("Há uma versão nova do Rotas no GitHub")
+        self.btn_atualizacao.setToolTip(
+            f"Há uma versão nova do Rotas ({nova.versao}). Um clique baixa, "
+            "instala e abre o programa de novo sozinho."
+        )
         self.btn_atualizacao.show()
 
     # -------------------------------------------------------------- telas

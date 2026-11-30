@@ -8,6 +8,7 @@ from app.repository import (
     recorrencias,
     socios,
     solicitantes,
+    tipos_endereco,
     tipos_servico,
     usuarios,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "recorrencias",
     "socios",
     "solicitantes",
+    "tipos_endereco",
     "tipos_servico",
     "usuarios",
 ]

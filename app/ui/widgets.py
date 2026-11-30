@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
@@ -223,20 +224,110 @@ def dado_da_linha(tabela: QTableWidget, linha: int) -> Any:
     return None if item is None else item.data(Qt.ItemDataRole.UserRole)
 
 
+# O dado do último item da lista de tipos: não é um tipo, é o "+ Novo tipo".
+NOVO_TIPO_ENDERECO = object()
+TEXTO_NOVO_TIPO = "+  Novo tipo de endereço…"
+
+
+def tipos_de_endereco() -> list[str]:
+    """Os tipos para a lista: os prontos e os cadastrados. Sem banco, os prontos."""
+    from app.db import session_scope
+    from app.repository import tipos_endereco as repo_tipos
+
+    try:
+        with session_scope() as sessao:
+            return repo_tipos.listar(sessao)
+    except Exception:  # noqa: BLE001 - a ficha abre mesmo assim
+        return list(TipoEndereco.PADRAO)
+
+
+class ComboTipoEndereco(QComboBox):
+    """Residencial, Comercial, Virtual, os tipos da casa e, por último,
+    "+ Novo tipo de endereço…", que pergunta o nome e já cadastra."""
+
+    tipo_criado = Signal(str)
+
+    def __init__(self, tipos: list[str] | None = None, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._anterior = 0
+        self.definir_tipos(tipos if tipos is not None else tipos_de_endereco())
+        self.activated.connect(self._ao_escolher)
+
+    def definir_tipos(self, tipos: list[str]) -> None:
+        atual = self.valor()
+        self.blockSignals(True)
+        self.clear()
+        for tipo in tipos:
+            self.addItem(tipo, tipo)
+        self.insertSeparator(self.count())
+        self.addItem(TEXTO_NOVO_TIPO, NOVO_TIPO_ENDERECO)
+        self.blockSignals(False)
+        self.selecionar(atual or (tipos[0] if tipos else None))
+
+    def acrescentar(self, tipo: str) -> None:
+        """Um tipo criado em outro endereço da mesma ficha."""
+        if self.findData(tipo) >= 0:
+            return
+        posicao = self.findData(NOVO_TIPO_ENDERECO) - 1  # antes do separador
+        self.insertItem(max(posicao, 0), tipo, tipo)
+
+    def valor(self) -> str | None:
+        dado = self.currentData()
+        return dado if isinstance(dado, str) else None
+
+    def selecionar(self, tipo: str | None) -> None:
+        if not tipo:
+            return
+        indice = self.findData(tipo)
+        if indice < 0:  # gravado num endereço, mas fora da lista: mostra mesmo assim
+            self.acrescentar(tipo)
+            indice = self.findData(tipo)
+        self.setCurrentIndex(indice)
+        self._anterior = indice
+
+    def _ao_escolher(self, indice: int) -> None:
+        if self.itemData(indice) is not NOVO_TIPO_ENDERECO:
+            self._anterior = indice
+            return
+        self.setCurrentIndex(self._anterior)
+        nome, ok = QInputDialog.getText(
+            self, "Novo tipo de endereço",
+            "Nome do tipo (por exemplo: Escritório virtual, Caixa postal):",
+        )
+        if not ok or not nome.strip():
+            return
+        from app.db import session_scope
+        from app.repository import tipos_endereco as repo_tipos
+        from app.ui.mensagens import mostrar_erro
+
+        try:
+            with session_scope() as sessao:
+                criado = repo_tipos.criar(sessao, nome)
+        except Exception as erro:  # noqa: BLE001 - vira mensagem
+            mostrar_erro(self, erro, "Não foi possível cadastrar o tipo")
+            return
+        self.selecionar(criado)
+        self.tipo_criado.emit(criado)
+
+
 class EnderecoForm(QFrame):
     """Um endereço do cliente, dentro da lista de endereços da ficha."""
 
     remocao_pedida = Signal(object)
+    tipo_criado = Signal(str)
 
     def __init__(
-        self, endereco: Endereco | None = None, parent: QWidget | None = None
+        self, endereco: Endereco | None = None, parent: QWidget | None = None,
+        tipos: list[str] | None = None,
     ) -> None:
         super().__init__(parent)
         marcar(self, cartao="plano")
         self.endereco_id: int | None = endereco.id if endereco else None
 
-        self.campo_tipo = combo_enum(TipoEndereco)
-        self.campo_tipo.setMaximumWidth(150)
+        self.campo_tipo = ComboTipoEndereco(tipos)
+        self.campo_tipo.setMinimumWidth(130)
+        self.campo_tipo.setMaximumWidth(220)
+        self.campo_tipo.tipo_criado.connect(self.tipo_criado)
         self.rotulo_endereco = QLineEdit()
         self.rotulo_endereco.setPlaceholderText("Matriz, Loja 2, Depósito...")
         self.rotulo_endereco.setMaximumWidth(260)
@@ -323,7 +414,7 @@ class EnderecoForm(QFrame):
         if endereco is None:
             return
         self.endereco_id = endereco.id
-        selecionar_dado(self.campo_tipo, endereco.tipo)
+        self.campo_tipo.selecionar(endereco.tipo)
         self.rotulo_endereco.setText(endereco.rotulo or "")
         self.logradouro.setText(endereco.logradouro or "")
         self.numero.setText(endereco.numero or "")
@@ -354,7 +445,7 @@ class EnderecoForm(QFrame):
 
     def dados(self) -> DadosEndereco:
         return DadosEndereco(
-            tipo=self.campo_tipo.currentData(),
+            tipo=self.campo_tipo.valor() or TipoEndereco.COMERCIAL,
             id=self.endereco_id,
             rotulo=self.rotulo_endereco.text(),
             logradouro=self.logradouro.text(),

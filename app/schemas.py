@@ -14,7 +14,6 @@ from app.models import (
     Periodo,
     StatusEvento,
     TipoCliente,
-    TipoEndereco,
 )
 
 
@@ -38,7 +37,8 @@ def maiusculo(texto: str | None) -> str | None:
 
 @dataclass
 class DadosEndereco:
-    tipo: TipoEndereco
+    # "Residencial", "Comercial", "Virtual" ou um tipo cadastrado (TipoEndereco).
+    tipo: str
     # Preenchido quando o endereço já existe; None quando é um novo.
     id: int | None = None
     rotulo: str | None = None

@@ -103,6 +103,8 @@ _TIPOS_ENDERECO = {
     "comercial": TipoEndereco.COMERCIAL, "com": TipoEndereco.COMERCIAL,
     "c": TipoEndereco.COMERCIAL, "empresa": TipoEndereco.COMERCIAL,
     "trabalho": TipoEndereco.COMERCIAL, "escritorio": TipoEndereco.COMERCIAL,
+    "virtual": TipoEndereco.VIRTUAL, "v": TipoEndereco.VIRTUAL,
+    "endereco virtual": TipoEndereco.VIRTUAL, "escritorio virtual": TipoEndereco.VIRTUAL,
 }
 
 _PADRAO_BLOCO = re.compile(r"^enderecos? (\d+)\s*(.*)$")
@@ -248,7 +250,7 @@ def _endereco_da_linha(
         tipo = _TIPOS_ENDERECO[texto_tipo]
     else:
         problemas.append(
-            f"endereço {numero}: “{bruto['tipo']}” não é Residencial nem Comercial"
+            f"endereço {numero}: “{bruto['tipo']}” não é Residencial, Comercial nem Virtual"
         )
         return None
 
@@ -438,7 +440,7 @@ INSTRUCOES = (
     ("Observação", "Não",
      "Combinados, recados, horários — texto livre."),
     ("Endereço N - Tipo", "Não",
-     "Residencial ou Comercial. Em branco, entra como Comercial."),
+     "Residencial, Comercial ou Virtual. Em branco, entra como Comercial."),
     ("Endereço N - Nome do endereço", "Não",
      "Como este endereço é chamado: Matriz, Filial Barreiro, Casa da Ana. "
      "Obrigatório quando o cliente tem mais de um endereço do mesmo tipo, "
@@ -497,10 +499,10 @@ def _modelo_xlsx(caminho: Path, titulos: list[str]) -> None:
     for coluna, titulo in enumerate(titulos, start=1):
         if not titulo.endswith("Tipo") and titulo != "Tipo (PF ou PJ)":
             continue
-        opcoes = '"PF,PJ"' if coluna == 1 else '"Comercial,Residencial"'
+        opcoes = '"PF,PJ"' if coluna == 1 else '"Comercial,Residencial,Virtual"'
         validacao = DataValidation(type="list", formula1=opcoes, allow_blank=True)
         validacao.error = "Escolha uma das opções da lista."
-        validacao.prompt = "PF ou PJ" if coluna == 1 else "Comercial ou Residencial"
+        validacao.prompt = "PF ou PJ" if coluna == 1 else "Comercial, Residencial ou Virtual"
         aba.add_data_validation(validacao)
         letra = get_column_letter(coluna)
         validacao.add(f"{letra}2:{letra}{intervalo_ate}")
